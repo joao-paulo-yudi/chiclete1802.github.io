@@ -65,7 +65,7 @@ const fit = f => {
   return f.sort((m, n) => (m.p.x - n.p.x) || (m.p.y - n.p.y));
 };
 const JPY = ['..###.####..#...#', '...#..#...#.#...#', '...#..#...#..#.#.', '...#..####....#..', '#..#..#.......#..', '#..#..#.......#..', '.##...#.......#..'];
-const ME = ['..#####..', '.#######.', '.#ooooo#.', '.o#ooo#o.', '.ooooooo.', '..o###o..', '...ooo...', '.ggggggg.', 'ggggggggg'];
+const ME = ['..#####..', '.#######.', '.#ooooo#.', '.o#ooo#o.', '.ooooooo.', '.o#ooo#o.', '..o###o..', '...ooo...', '.ggggggg.', 'ggggggggg']; // smile: corners up, lowered one row
 const MAIL = ['ooooooooo', 'oa.....ao', 'o.a...a.o', 'o..a.a..o', 'o...a...o', 'o.......o', 'ooooooooo'];
 const F = [bitmap(JPY, 2), bitmap(ME, 1), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
 // one pictogram per project, in the order of the list
@@ -115,15 +115,15 @@ const glassesPart = (x, y, w, h, d, material, rz = 0, geometry = glassesGeometry
   glassesParts.push({ part, home: part.position.clone(), velocity: V(0, 0, 0), rz });
 };
 // Rectangular semi-rimless model: clear lenses, dark browline and slim temples.
-glassesPart(-2.08, 0.98, 2.62, 1.32, 0.07, glassesLensMaterial, -0.025, glassesLensGeometry);
-glassesPart( 2.08, 0.98, 2.62, 1.32, 0.07, glassesLensMaterial,  0.025, glassesLensGeometry);
-glassesPart(-2.08, 1.70, 2.80, 0.17, 0.15, glassesFrameMaterial, -0.025);
-glassesPart( 2.08, 1.70, 2.80, 0.17, 0.15, glassesFrameMaterial,  0.025);
-glassesPart( 0, 1.43, 1.48, 0.13, 0.14, glassesFrameMaterial);
-glassesPart(-3.42, 1.39, 0.13, 0.60, 0.14, glassesFrameMaterial);
-glassesPart( 3.42, 1.39, 0.13, 0.60, 0.14, glassesFrameMaterial);
-glassesPart(-3.82, 1.62, 0.88, 0.11, 0.13, glassesFrameMaterial,  0.04);
-glassesPart( 3.82, 1.62, 0.88, 0.11, 0.13, glassesFrameMaterial, -0.04);
+glassesPart(-2.08, 1.505, 2.62, 1.32, 0.07, glassesLensMaterial, -0.025, glassesLensGeometry);
+glassesPart( 2.08, 1.505, 2.62, 1.32, 0.07, glassesLensMaterial,  0.025, glassesLensGeometry);
+glassesPart(-2.08, 2.225, 2.80, 0.17, 0.15, glassesFrameMaterial, -0.025);
+glassesPart( 2.08, 2.225, 2.80, 0.17, 0.15, glassesFrameMaterial,  0.025);
+glassesPart( 0, 1.955, 1.48, 0.13, 0.14, glassesFrameMaterial);
+glassesPart(-3.42, 1.915, 0.13, 0.60, 0.14, glassesFrameMaterial);
+glassesPart( 3.42, 1.915, 0.13, 0.60, 0.14, glassesFrameMaterial);
+glassesPart(-3.82, 2.145, 0.88, 0.11, 0.13, glassesFrameMaterial,  0.04);
+glassesPart( 3.82, 2.145, 0.88, 0.11, 0.13, glassesFrameMaterial, -0.04);
 glassesLayer.visible = false;
 group.add(glassesLayer);
 

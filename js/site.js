@@ -85,10 +85,17 @@
   if(Q.get('icon')!==null)window.__icon=+Q.get('icon');
   box.addEventListener('click',e=>{const b=e.target.closest('.ph');if(!b)return;const p=b.parentElement;const o=!p.classList.contains('open');p.classList.toggle('open',o);b.setAttribute('aria-expanded',o);});
 
+  /* ---------- theme (dark by default; the choice is kept) ---------- */
+  const tb=document.getElementById('theme'), tmeta=document.querySelector('meta[name=theme-color]');
+  function themeLabel(){const dark=html.dataset.theme!=='light', en=html.lang==='en';tb.textContent=dark?(en?'Light':'Claro'):(en?'Dark':'Escuro');tb.setAttribute('aria-label',dark?(en?'Switch to light theme':'Mudar para tema claro'):(en?'Switch to dark theme':'Mudar para tema escuro'));}
+  function setTheme(t){html.dataset.theme=t;tmeta.content=t==='light'?'#F2F2F0':'#0E2226';themeLabel();window.dispatchEvent(new Event('themechange'));try{localStorage.setItem('jpy-theme',t)}catch(e){}}
+  tb.addEventListener('click',()=>setTheme(html.dataset.theme==='light'?'dark':'light'));
+  if(Q.get('theme'))setTheme(Q.get('theme')); else setTheme(html.dataset.theme==='light'?'light':'dark');
+
   /* ---------- i18n ---------- */
   const nodes=[...document.querySelectorAll('[data-en]')]; nodes.forEach(n=>n.dataset.pt=n.innerHTML);
   const lb=document.getElementById('lang');
-  function setLang(l){html.lang=l==='en'?'en':'pt-BR';nodes.forEach(n=>n.innerHTML=l==='en'?n.dataset.en:n.dataset.pt);lb.textContent=l==='en'?'PT':'EN';lb.setAttribute('aria-label',l==='en'?'Mudar para português':'Switch to English');renderProjects();try{localStorage.setItem('jpy-lang',l)}catch(e){}}
+  function setLang(l){html.lang=l==='en'?'en':'pt-BR';nodes.forEach(n=>n.innerHTML=l==='en'?n.dataset.en:n.dataset.pt);lb.textContent=l==='en'?'PT':'EN';themeLabel();lb.setAttribute('aria-label',l==='en'?'Mudar para português':'Switch to English');renderProjects();try{localStorage.setItem('jpy-lang',l)}catch(e){}}
   lb.addEventListener('click',()=>setLang(html.lang==='en'?'pt':'en'));
   let saved=null;try{saved=localStorage.getItem('jpy-lang')}catch(e){}
   setLang(Q.get('lang')||saved||(navigator.language&&!navigator.language.startsWith('pt')?'en':'pt'));

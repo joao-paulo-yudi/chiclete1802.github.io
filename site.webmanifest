@@ -3,8 +3,8 @@
  "short_name": "JP Yudi",
  "start_url": "/",
  "display": "standalone",
- "background_color": "#E5E5E5",
- "theme_color": "#E5E5E5",
+ "background_color": "#0E2226",
+ "theme_color": "#0E2226",
  "icons": [
   {
    "src": "/icon-192.png",

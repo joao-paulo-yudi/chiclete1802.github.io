@@ -1,8 +1,15 @@
 @font-face{font-family:'JetBrains Mono';src:url(../fonts/jetbrains-mono.woff2) format('woff2');font-weight:100 800;font-display:swap}
 :root{
-  --bg:#F2F2F0; --card:#FFFFFF; --soft:#F6F6F4; --ink:#141414; --ink-2:#3F3F3F; --ink-3:#7A7A7A; --line:#DADAD6;
+  --bg:#0E2226; --card:#132C31; --soft:#183439; --ink:#E9F0ED; --ink-2:#B7C7C2; --ink-3:#83999A; --line:#28474D;
+  --top:rgba(14,34,38,.92); --dock:rgba(19,44,49,.95); --btn-hover:#FFFFFF;
+  color-scheme:dark;
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --gut:clamp(16px,4vw,56px); --r:4px;
+}
+:root[data-theme=light]{
+  --bg:#F2F2F0; --card:#FFFFFF; --soft:#F6F6F4; --ink:#141414; --ink-2:#3F3F3F; --ink-3:#7A7A7A; --line:#DADAD6;
+  --top:rgba(242,242,240,.92); --dock:rgba(255,255,255,.95); --btn-hover:#333333;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
@@ -10,20 +17,21 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.65 var(--mono);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
 h1,h2,h3{font-weight:700;letter-spacing:-.02em;margin:0}
-.skip{position:absolute;left:-9999px}.skip:focus{left:16px;top:16px;z-index:99;background:#fff;padding:8px 12px;border:1px solid var(--ink)}
+.skip{position:absolute;left:-9999px}.skip:focus{left:16px;top:16px;z-index:99;background:var(--card);padding:8px 12px;border:1px solid var(--ink)}
 #scene{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;transition:opacity .25s linear}
 
 /* header */
 .top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:28px;padding:14px var(--gut);border-bottom:1px solid transparent;transition:background-color .2s,border-color .2s}
-.top.scrolled{background:rgba(242,242,240,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom-color:var(--line)}
+.top.scrolled{background:var(--top);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom-color:var(--line)}
 .name{font-weight:700;font-size:15px;text-decoration:none;margin-right:auto}
 .nav{display:flex;gap:22px}
 .nav a,.lang{font:400 14px/1 var(--mono);color:var(--ink-2);text-decoration:none}
 .nav a:hover,.lang:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .lang{background:none;border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;cursor:pointer}
+.lang+.lang{margin-left:-18px}
 
 .btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:var(--r);font:500 14px/1 var(--mono);text-decoration:none;white-space:nowrap;transition:background-color .15s,border-color .15s}
-.btn.dark{background:var(--ink);color:#fff}.btn.dark:hover{background:#333}
+.btn.dark{background:var(--ink);color:var(--bg)}.btn.dark:hover{background:var(--btn-hover)}
 .btn.ghost{border:1px solid var(--line);background:var(--card)}.btn.ghost:hover{border-color:var(--ink)}
 .btn.sm{height:34px;font-size:13px;padding:0 12px;margin-top:4px}
 
@@ -117,7 +125,7 @@ main{position:relative;z-index:1}
   .ph{grid-template-columns:1fr auto 16px;padding:16px 0}.py{display:none}
   .links li{grid-template-columns:1fr;gap:2px}
   .lang{padding:10px 12px}
-  .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;padding:0 4px env(safe-area-inset-bottom,0px);background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;padding:0 4px env(safe-area-inset-bottom,0px);background:var(--dock);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
   .dock a{font-size:12px;text-decoration:none;color:var(--ink-3);padding:15px 6px;border-top:2px solid transparent;margin-top:-1px}
   .dock a.on{color:var(--ink);border-top-color:var(--ink)}
 }

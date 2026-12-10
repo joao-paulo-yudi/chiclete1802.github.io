@@ -64,22 +64,16 @@ const fit = f => {
   f = f.slice(0, N); while (f.length < N) f.push({ p: V(0, 0, 0), s: ZERO, c: 'o' });
   return f.sort((m, n) => (m.p.x - n.p.x) || (m.p.y - n.p.y));
 };
-const JPY = ['..###.####..#...#', '...#..#...#.#...#', '...#..#...#..#.#.', '...#..####....#..', '#..#..#.......#..', '#..#..#.......#..', '.##...#.......#..'];
-// self-portrait: straight fringe, narrow eyes (e), nose (n) sticking out of the face, no mouth
-const ME = ['..#####..', '.#######.', '.#######.', '.oeoooeo.', '.ooonooo.', '..ooooo..', '...ooo...', '.ggggggg.', 'ggggggggg'];
-function face(rows) {
-  const out = [];
-  for (const t of bitmap(rows, 1)) {
-    if (t.c === 'e') { // white cheek cube with a thin dark eye laid on its front
-      out.push({ ...t, c: 'o' }, { p: V(t.p.x, t.p.y - 0.05, 0.52), s: V(0.96, 0.4, 0.06), c: '#' });
-    } else if (t.c === 'n') {
-      out.push({ ...t, c: 'o' }, { p: V(t.p.x, t.p.y + 0.1, 1.0), s: V(0.8, 0.9, 1.0), c: 'o' });
-    } else out.push(t);
-  }
-  return out;
+// hero: a 3×3×3 puzzle cube; each cubie k keeps its own colour while its layers turn
+const CUBE = [], HUE = [];
+for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+  CUBE.push(V(x, y, z));
+  HUE.push(new THREE.Color().setHSL(0.53 + (x + 1) * 0.045 + (y + 1) * 0.03 + (z + 1) * 0.02, 0.95, 0.5));
 }
+// about: an ID badge with a clip, a small avatar (a) and text lines (#)
+const BADGE = ['....#....', 'ooooooooo', 'ooaaoo##o', 'ooaaooooo', 'oooooo##o', 'oaaaaoooo', 'oaaaao##o', 'ooooooooo'];
 const MAIL = ['ooooooooo', 'oa.....ao', 'o.a...a.o', 'o..a.a..o', 'o...a...o', 'o.......o', 'ooooooooo'];
-const F = [bitmap(JPY, 2), face(ME), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
+const F = [CUBE.map((v, k) => ({ p: v.clone().multiplyScalar(GAP), s: ONE, c: 'h', k })), bitmap(BADGE, 1), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
 // one pictogram per project, in the order of the list
 const ICONS = [
   ['..###....', '.#...#...', '.#...#...', '..###....', '...#.....', '...#.....', '...#aa...', '...#.....', '...#aa...'],              // key
@@ -95,8 +89,8 @@ const ICONS = [
   ['..#####..', '..#...#..', '#########', '#.......#', '#.aaaaa.#', '#.......#', '#.aaaaa.#', '#.......#', '#########']               // order form
 ].map(b => fit(bitmap(b, 1)));
 const POSE = [
-  { rx: 0.1, ry: -0.34, s: 0.66, x: 7.0, y: 0.4 },
-  { rx: 0.06, ry: -0.38, s: 1.0, x: 7.6, y: 0.4 },
+  { rx: 0.1, ry: -0.34, s: 1.5, x: 7.0, y: 0.6, fy: -3.4 },
+  { rx: 0.06, ry: -0.38, s: 0.86, x: 7.2, y: 0.4 },
   { rx: 0.3, ry: -0.5, s: 0.74, x: 0, y: 5.4 },
   { rx: 0.62, ry: -0.42, s: 0.84, x: 0.6, y: 4.0, fy: -2.6 },
   { rx: 0.5, ry: 0.62, s: 0.9, x: -8.2, y: 0 },
@@ -107,37 +101,51 @@ const ACC = Array(6).fill(new THREE.Color('#2F9E44')); // one accent for every s
 const WHITE = new THREE.Color('#F6F5F1'), BLACK = new THREE.Color('#161616');
 
 /* ---------- instances + physics state ---------- */
-const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), new THREE.MeshStandardMaterial({ roughness: 0.62 }), N);
+const material = new THREE.MeshStandardMaterial({ roughness: 0.62 });
+const glow = { value: 0 }; // the puzzle cube lights up in its own colours
+material.onBeforeCompile = sh => {
+  sh.uniforms.uGlow = glow;
+  sh.fragmentShader = 'uniform float uGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n  totalEmissiveRadiance += vColor * uGlow;\n#endif');
+};
+const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), material, N);
 mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh);
 
-// Separate layer placed just in front of the "Quem sou" face.
-const glassesLayer = new THREE.Group();
-const glassesFrameMaterial = new THREE.MeshStandardMaterial({ color: 0x071d2d, roughness: 0.26, metalness: 0.28, transparent: true, opacity: 0 });
-const glassesLensMaterial = new THREE.MeshPhysicalMaterial({ color: 0xc9e3e9, roughness: 0.06, transmission: 0.38, transparent: true, opacity: 0, depthWrite: false });
-const glassesGeometry = new RoundedBoxGeometry(1, 1, 1, 4, 0.17);
-const glassesLensGeometry = new RoundedBoxGeometry(1, 1, 1, 6, 0.34);
-const glassesParts = [];
-const glassesPart = (x, y, w, h, d, material, rz = 0, geometry = glassesGeometry) => {
-  const part = new THREE.Mesh(geometry, material);
-  part.position.set(x, y, material === glassesLensMaterial ? 0.61 : 0.72);
-  part.scale.set(w, h, d);
-  part.rotation.z = rz;
-  part.castShadow = material === glassesFrameMaterial;
-  glassesLayer.add(part);
-  glassesParts.push({ part, home: part.position.clone(), velocity: V(0, 0, 0), rz });
-};
-// Rectangular semi-rimless model: clear lenses, dark browline and slim temples.
-glassesPart(-2.08, 0.98, 2.62, 1.32, 0.07, glassesLensMaterial, -0.025, glassesLensGeometry);
-glassesPart( 2.08, 0.98, 2.62, 1.32, 0.07, glassesLensMaterial,  0.025, glassesLensGeometry);
-glassesPart(-2.08, 1.70, 2.80, 0.17, 0.15, glassesFrameMaterial, -0.025);
-glassesPart( 2.08, 1.70, 2.80, 0.17, 0.15, glassesFrameMaterial,  0.025);
-glassesPart( 0, 1.43, 1.48, 0.13, 0.14, glassesFrameMaterial);
-glassesPart(-3.42, 1.39, 0.13, 0.60, 0.14, glassesFrameMaterial);
-glassesPart( 3.42, 1.39, 0.13, 0.60, 0.14, glassesFrameMaterial);
-glassesPart(-3.82, 1.62, 0.88, 0.11, 0.13, glassesFrameMaterial,  0.04);
-glassesPart( 3.82, 1.62, 0.88, 0.11, 0.13, glassesFrameMaterial, -0.04);
-glassesLayer.visible = false;
-group.add(glassesLayer);
+// aura: a soft light behind the puzzle cube
+const auraCanvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+{ const g = auraCanvas.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
+const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(auraCanvas), transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
+scene.add(aura);
+
+/* ---------- puzzle cube state: one layer turns at a time ---------- */
+const AXV = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) }, AX = ['x', 'y', 'z'];
+const cubeP = CUBE.map(v => v.clone()), cubeQ = CUBE.map(() => new THREE.Quaternion());
+const spinQ = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), spinE = new THREE.Euler();
+const queue = []; let turn = null, nextTurn = 0, spin = 0;
+const randomTurn = (layer = (Math.random() * 3 | 0) - 1) => ({ axis: AX[Math.random() * 3 | 0], layer, dir: Math.random() < 0.5 ? 1 : -1 });
+function updateCube(now, dt, active, snap) {
+  if (!turn && active && (queue.length || (!snap && now > nextTurn))) turn = { ...(queue.shift() || randomTurn()), t0: now };
+  let ang = 0;
+  if (turn) {
+    const k = snap ? 1 : clamp((now - turn.t0) / 480);
+    ang = turn.dir * Math.PI / 2 * ease(k);
+    if (k >= 1) { // the turn is done: move the cubies of that layer to their new places
+      turnQ.setFromAxisAngle(AXV[turn.axis], turn.dir * Math.PI / 2);
+      for (const v of CUBE) if (Math.round(v[turn.axis]) === turn.layer) v.applyQuaternion(turnQ).round();
+      turn = null; ang = 0; nextTurn = now + 600 + Math.random() * 900;
+    }
+  }
+  if (active && !snap) spin += dt * 0.3;
+  spinQ.setFromEuler(spinE.set(0.32, spin, 0));
+  CUBE.forEach((v, k) => {
+    cubeQ[k].copy(spinQ);
+    if (turn && Math.round(v[turn.axis]) === turn.layer) cubeQ[k].multiply(turnQ.setFromAxisAngle(AXV[turn.axis], ang));
+    cubeP[k].copy(v).multiplyScalar(GAP).applyQuaternion(cubeQ[k]);
+  });
+}
+
 
 const P = new Float32Array(N * 3), Vl = new Float32Array(N * 3), S = new Float32Array(N * 3), C = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { // start above the page and fall into place
@@ -171,8 +179,8 @@ addEventListener('pointermove', e => {
   hover = e.pointerType === 'mouse'; ndc.set(tx * 2, -ty * 2);
 }, { passive: true });
 document.addEventListener('pointerleave', () => { hover = false; });
-let burst = false;
-addEventListener('click', e => { if (!e.target.closest('a,button,input,.p')) burst = true; });
+let burst = false, pick = false;
+addEventListener('click', e => { if (!e.target.closest('a,button,input,.p')) pick = true; });
 const presses = [];
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && e.key.length === 1) presses.push(e.key.toLowerCase().charCodeAt(0)); });
 
@@ -188,6 +196,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const GREEN = new THREE.Color('#48C25A');
 const colorOf = (ch, out) => out.copy(ch === '#' ? BLACK : ch === 'a' ? acc : ch === 'g' ? GREEN : WHITE);
+const slotColor = (t, out) => t.k !== undefined ? out.copy(HUE[t.k]) : colorOf(t.c, out);
+const q2 = new THREE.Quaternion();
 let cur = 0, t0 = performance.now(), first = true, icon = -1, iconMix = 0;
 const G = { rx: POSE[0].rx, ry: POSE[0].ry, s: POSE[0].s, x: POSE[0].x, y: POSE[0].y, fy: -6.2 };
 
@@ -198,10 +208,6 @@ function frame(now) {
   px += (tx - px) * (snap ? 1 : 1 - Math.pow(0.02, dt)); py += (ty - py) * (snap ? 1 : 1 - Math.pow(0.02, dt));
   const a = Math.floor(cur), b = Math.min(F.length - 1, a + 1), f = cur - a, et = ease(f);
   acc.copy(ACC[a]).lerp(ACC[b], et);
-  const glassesMix = ease(clamp(1 - Math.abs(cur - 1) * 2, 0, 1));
-  glassesLayer.visible = glassesMix > 0.001;
-  glassesFrameMaterial.opacity = glassesMix;
-  glassesLensMaterial.opacity = glassesMix * 0.16;
   const sub = Math.ceil(dt / 0.016), h = dt / sub;
 
   // a hovered project draws its own pictogram while the projects section is on screen
@@ -213,37 +219,22 @@ function frame(now) {
   // pointer ray in the group's own space
   group.updateMatrixWorld(); inv.copy(group.matrixWorld).invert();
   ray.setFromCamera(ndc, camera); ray.ray.applyMatrix4(inv);
-  for (const g of glassesParts) {
-    const gp = g.part.position, gv = g.velocity;
-    if (snap) { gp.copy(g.home); gv.set(0, 0, 0); g.part.rotation.set(0, 0, g.rz); }
-    else {
-      if (burst && glassesMix > 0.001) {
-        cp.copy(gp).normalize(); const k = 16 + Math.random() * 14;
-        gv.x += cp.x * k + (Math.random() - 0.5) * 10;
-        gv.y += cp.y * k + Math.random() * 12;
-        gv.z += cp.z * k + (Math.random() - 0.5) * 16;
-      }
-      let fx = 0, fy = 0, fz = 0;
-      if (hover && glassesMix > 0.001) {
-        ray.ray.closestPointToPoint(gp, cp); const d = gp.distanceTo(cp), R = 2.1;
-        if (d < R && d > 0.0001) { const k = (1 - d / R) * 190 / d; fx = (gp.x - cp.x) * k; fy = (gp.y - cp.y) * k; fz = (gp.z - cp.z) * k; }
-      }
-      for (let n = 0; n < sub; n++) {
-        gv.x += ((g.home.x - gp.x) * 95 - gv.x * 12.5 + fx) * h;
-        gv.y += ((g.home.y - gp.y) * 95 - gv.y * 12.5 + fy) * h;
-        gv.z += ((g.home.z - gp.z) * 95 - gv.z * 12.5 + fz) * h;
-        gp.x += gv.x * h; gp.y += gv.y * h; gp.z += gv.z * h;
-      }
-      g.part.rotation.set(clamp(gv.y * 0.035, -0.5, 0.5), clamp(gv.x * 0.035, -0.5, 0.5), g.rz + clamp(gv.z * 0.025, -0.35, 0.35));
-    }
+  const typing = Math.abs(cur - 3) < 0.4, hero = cur < 0.6;
+  while (presses.length) { const k = presses.pop(); if (typing) { const i = (k * 37) % N; Vl[i * 3 + 1] -= 11; } else if (hero && queue.length < 4) queue.push(randomTurn()); }
+  if (pick) { // a click on the puzzle cube turns the layer under the pointer; anywhere else the cubes scatter
+    pick = false; let best = -1, bd = 0.95;
+    if (hero) CUBE.forEach((v, k) => { const d = ray.ray.distanceToPoint(cubeP[k]); if (d < bd) { bd = d; best = k; } });
+    if (best >= 0) { if (queue.length < 4) queue.push(randomTurn(Math.round(CUBE[best][AX[Math.random() * 3 | 0]]))); }
+    else burst = true;
   }
-  const typing = Math.abs(cur - 3) < 0.4;
-  while (presses.length) { const k = presses.pop(); if (typing) { const i = (k * 37) % N; Vl[i * 3 + 1] -= 11; } }
+  updateCube(now, dt, hero, snap);
+  const heroW = ease(clamp(1 - cur / 0.7));
+  glow.value = heroW * 0.18;
 
   for (let i = 0; i < N; i++) {
     const A = F[a][i], B = F[b][i], t = ease(clamp(f * 1.45 - (i / N) * 0.45)), j = i * 3;
-    tp.lerpVectors(A.p, B.p, t); ts.lerpVectors(A.s, B.s, t);
-    colorOf(A.c, tc); tc.lerp(colorOf(B.c, col), t);
+    tp.lerpVectors(A.k !== undefined ? cubeP[A.k] : A.p, B.k !== undefined ? cubeP[B.k] : B.p, t); ts.lerpVectors(A.s, B.s, t);
+    slotColor(A, tc); tc.lerp(slotColor(B, col), t);
     if (a === 3 || b === 3) { // keys press in a slow ripple
       const kw = (a === 3 ? 1 - t : 0) + (b === 3 ? t : 0);
       if (!snap) tp.y -= kw * 0.2 * Math.max(0, Math.sin(now / 420 - tp.x * 0.55 - tp.z * 0.9)) ** 6;
@@ -267,7 +258,10 @@ function frame(now) {
     S[j] = lerp(S[j], ts.x, kS); S[j + 1] = lerp(S[j + 1], ts.y, kS); S[j + 2] = lerp(S[j + 2], ts.z, kS);
     C[j] = lerp(C[j], tc.r, kS); C[j + 1] = lerp(C[j + 1], tc.g, kS); C[j + 2] = lerp(C[j + 2], tc.b, kS);
     eul.set(clamp(Vl[j + 1] * 0.06, -1.5, 1.5), clamp(Vl[j] * 0.06, -1.5, 1.5), clamp(Vl[j + 2] * 0.04, -1, 1));
-    m4.compose(pos.set(P[j], P[j + 1], P[j + 2]), q.setFromEuler(eul), scl.set(S[j], S[j + 1], S[j + 2]));
+    q.setFromEuler(eul);
+    const kq = A.k ?? B.k; // cubies take the cube's spin and the turn of their layer
+    if (kq !== undefined) q.premultiply(q2.identity().slerp(cubeQ[kq], A.k !== undefined ? 1 - t : t));
+    m4.compose(pos.set(P[j], P[j + 1], P[j + 2]), q, scl.set(S[j], S[j + 1], S[j + 2]));
     mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setRGB(C[j], C[j + 1], C[j + 2]));
   }
   burst = false;
@@ -282,6 +276,11 @@ function frame(now) {
   group.scale.setScalar(s);
   group.position.set(mobile ? 0 : G.x, mobile ? 4.6 : G.y, 0);
   floor.position.y = group.position.y + G.fy * s;
+  aura.visible = heroW > 0.001;
+  aura.position.set(group.position.x, group.position.y, -4);
+  aura.scale.setScalar(s * 10.5 * (1 + (snap ? 0 : Math.sin(now / 1400) * 0.04)));
+  aura.material.opacity = heroW * (0.5 + (snap ? 0 : Math.sin(now / 900) * 0.08));
+  aura.material.color.setHSL(0.6 + (snap ? 0 : Math.sin(now / 3200) * 0.06), 1, 0.55);
 
   renderer.render(scene, camera);
   if (first) { first = false; requestAnimationFrame(() => { window.__sceneReady = true; }); }

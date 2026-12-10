@@ -87,7 +87,7 @@
 
   /* ---------- theme (dark by default; the choice is kept) ---------- */
   const tb=document.getElementById('theme'), tmeta=document.querySelector('meta[name=theme-color]');
-  function themeLabel(){const dark=html.dataset.theme!=='light', en=html.lang==='en';tb.textContent=dark?(en?'Light':'Claro'):(en?'Dark':'Escuro');tb.setAttribute('aria-label',dark?(en?'Switch to light theme':'Mudar para tema claro'):(en?'Switch to dark theme':'Mudar para tema escuro'));}
+  function themeLabel(){const dark=html.dataset.theme!=='light', en=html.lang==='en';const l=dark?(en?'Switch to light theme':'Mudar para tema claro'):(en?'Switch to dark theme':'Mudar para tema escuro');tb.title=l;tb.setAttribute('aria-label',l);}
   function setTheme(t){html.dataset.theme=t;tmeta.content=t==='light'?'#F2F2F0':'#0E2226';themeLabel();window.dispatchEvent(new Event('themechange'));try{localStorage.setItem('jpy-theme',t)}catch(e){}}
   tb.addEventListener('click',()=>setTheme(html.dataset.theme==='light'?'dark':'light'));
   if(Q.get('theme'))setTheme(Q.get('theme')); else setTheme(html.dataset.theme==='light'?'light':'dark');
@@ -109,7 +109,7 @@
     for(const s of secs){const r=s.getBoundingClientRect(), pad=parseFloat(getComputedStyle(s).paddingTop)||0;
       const a=Math.max(0,Math.min(1,(r.top+pad-H*.3)/(H*.12))), b=Math.max(0,Math.min(1,(H*.8-r.top)/(H*.2))); v=Math.max(v,a*b);}
     sceneEl.style.opacity=String(v); };
-  const onScroll=()=>{paint();stage();top.classList.toggle('scrolled',scrollY>20);};
+  const onScroll=()=>{paint();stage();top.classList.toggle('scrolled',scrollY>20);html.style.setProperty('--sy',scrollY);};
   onScroll(); addEventListener('resize',stage); addEventListener('scroll',onScroll,{passive:true});
 
   /* ---------- dev contract ---------- */

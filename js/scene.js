@@ -65,10 +65,10 @@ const fit = f => {
   f = f.slice(0, N); while (f.length < N) f.push({ p: V(0, 0, 0), s: ZERO, c: 'o' });
   return f.sort((m, n) => (m.p.x - n.p.x) || (m.p.y - n.p.y));
 };
-// hero: a 3×3×3 puzzle cube, warm like a lit bulb on the dark theme and mineral black on the light one.
+// hero: a 3×3×3 puzzle cube, warm white like a lit bulb on the dark theme and mineral black on the light one.
 // Each cubie keeps its shade (by starting layer; face centres apart) while its layers turn.
 const NAVY = new THREE.Color('#24477A'), STEEL = new THREE.Color('#4F86B8'), COPPER = new THREE.Color('#D9782F');
-const CUBE_PAL = { dark: ['#F0B357', '#E39E3C', '#D68A2C', '#FFC877'], light: ['#16181B', '#1F2327', '#292E33', '#0F1113'] };
+const CUBE_PAL = { dark: ['#FFF7EC', '#F7EEE1', '#EEE4D6', '#FFFCF6'], light: ['#16181B', '#1F2327', '#292E33', '#0F1113'] };
 const CUBE = [], CUBE_COL = [], CUBE_KIND = [];
 for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
   CUBE.push(V(x, y, z)); CUBE_COL.push(new THREE.Color());
@@ -271,7 +271,7 @@ function frame(now) {
   }
   updateCube(now, dt, hero, snap); updateRing(dt, snap);
   const heroW = ease(clamp(1 - cur / 0.7));
-  glow.value = heroW * (LIGHT ? 0 : 0.42); // lit from inside
+  glow.value = heroW * (LIGHT ? 0 : 0.34); // lit from inside
   material.roughness = lerp(0.62, 0.24, heroW * (LIGHT ? 1 : 0)); // mineral sheen on the light theme
   material.metalness = 0.25 * heroW * (LIGHT ? 1 : 0);
 
@@ -331,7 +331,7 @@ function frame(now) {
     for (let k = 0; k < 27; k++) { // each glow sits just behind its cubie so it rims the edges instead of cutting through the faces
       const j = HALO_I[k] * 3, b = heroW * (0.9 + (snap ? 0 : 0.22 * Math.sin(now / 900 + HALO_PHASE[k])));
       hp[k * 3] = P[j] - cp.x * 0.95; hp[k * 3 + 1] = P[j + 1] - cp.y * 0.95; hp[k * 3 + 2] = P[j + 2] - cp.z * 0.95;
-      hc[k * 3] = b; hc[k * 3 + 1] = 0.66 * b; hc[k * 3 + 2] = 0.3 * b; // warm amber, like a filament
+      hc[k * 3] = b; hc[k * 3 + 1] = 0.9 * b; hc[k * 3 + 2] = 0.74 * b; // warm white, like a lit bulb
     }
     haloGeo.attributes.position.needsUpdate = true; haloGeo.attributes.color.needsUpdate = true;
     halos.material.size = 8 * s; // in projected units: about twice a cubie wide

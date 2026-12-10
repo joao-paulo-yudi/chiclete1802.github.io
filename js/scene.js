@@ -41,9 +41,10 @@ function bitmap(rows, depth = 1) {
 }
 function stairs() {
   const out = [];
-  for (let step = 0; step < 4; step++) for (let x = 0; x < 2; x++) for (let z = 0; z < 4; z++) for (let y = 0; y <= step; y++)
-    out.push({ p: V((step * 2 + x - 3.5) * 1.04, (y - 1.8) * 1.04, (z - 1.5) * 1.04), s: ONE, c: y === step ? 'a' : 'o' });
-  return out.sort((a, b) => b.p.y - a.p.y).slice(-N);
+  // 4 steps, 2 wide and 3 deep: 60 cubes, so every step fits in the 74 (4 deep needed 80 and lost the top step)
+  for (let step = 0; step < 4; step++) for (let x = 0; x < 2; x++) for (let z = 0; z < 3; z++) for (let y = 0; y <= step; y++)
+    out.push({ p: V((step * 2 + x - 3.5) * 1.04, (y - 1.8) * 1.04, (z - 1) * 1.04), s: ONE, c: y === step ? 'a' : 'o' });
+  return out;
 }
 function keyboard() {
   const out = [];
@@ -64,16 +65,28 @@ const fit = f => {
   f = f.slice(0, N); while (f.length < N) f.push({ p: V(0, 0, 0), s: ZERO, c: 'o' });
   return f.sort((m, n) => (m.p.x - n.p.x) || (m.p.y - n.p.y));
 };
-// hero: a 3×3×3 puzzle cube; each cubie k keeps its own colour while its layers turn
-const CUBE = [], HUE = [];
+// hero: a 3×3×3 puzzle cube in navy, steel and slate with copper face centres; each cubie keeps its colour while its layers turn
+const NAVY = new THREE.Color('#24477A'), STEEL = new THREE.Color('#4F86B8'), SLATE = new THREE.Color('#5B6B7D'), COPPER = new THREE.Color('#D9782F');
+const CUBE = [], CUBE_COL = [];
 for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
   CUBE.push(V(x, y, z));
-  HUE.push(new THREE.Color().setHSL(0.53 + (x + 1) * 0.045 + (y + 1) * 0.03 + (z + 1) * 0.02, 0.95, 0.5));
+  CUBE_COL.push((Math.abs(x) + Math.abs(y) + Math.abs(z) === 1 ? COPPER : [NAVY, STEEL, SLATE][x + 1]).clone().offsetHSL(0, 0, y * 0.04));
 }
-// about: an ID badge with a clip, a small avatar (a) and text lines (#)
-const BADGE = ['....#....', 'ooooooooo', 'ooaaoo##o', 'ooaaooooo', 'oooooo##o', 'oaaaaoooo', 'oaaaao##o', 'ooooooooo'];
+// about: a profile icon. A gradient ring turns around it (dynamic slots), the head (h) looks at the pointer, the online dot (d) pulses
+const RING = 24, RING_R = 5, NC = CUBE.length;
+const PROFILE = ['..hhh..', '..hhh..', '..hhh..', '.......', '.ooooo.', 'ooooooo', 'ooooooo'];
+const ringColor = u => u >= 0.875 ? COPPER.clone() : NAVY.clone().lerp(STEEL, u / 0.875); // a spinner: blue tail, copper head
+function profile() {
+  const out = bitmap(PROFILE, 1);
+  for (let i = 0; i < RING; i++) {
+    const u = i / RING, a = u * Math.PI * 2;
+    out.push({ p: V(Math.cos(a) * RING_R, Math.sin(a) * RING_R, 0), s: V(0.92, 0.92, 0.92), c: 'r', d: NC + i, col: ringColor(u) });
+  }
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out.push({ p: V(3.0 + x * 0.98, -4.0 + y * 0.98, 0.75), s: V(0.94, 0.94, 0.94), c: 'd' });
+  return out;
+}
 const MAIL = ['ooooooooo', 'oa.....ao', 'o.a...a.o', 'o..a.a..o', 'o...a...o', 'o.......o', 'ooooooooo'];
-const F = [CUBE.map((v, k) => ({ p: v.clone().multiplyScalar(GAP), s: ONE, c: 'h', k })), bitmap(BADGE, 1), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
+const F = [CUBE.map((v, k) => ({ p: v.clone().multiplyScalar(GAP), s: ONE, c: 'q', d: k, col: CUBE_COL[k] })), profile(), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
 // one pictogram per project, in the order of the list
 const ICONS = [
   ['..###....', '.#...#...', '.#...#...', '..###....', '...#.....', '...#.....', '...#aa...', '...#.....', '...#aa...'],              // key
@@ -90,7 +103,7 @@ const ICONS = [
 ].map(b => fit(bitmap(b, 1)));
 const POSE = [
   { rx: 0.1, ry: -0.34, s: 1.5, x: 7.0, y: 0.6, fy: -3.4 },
-  { rx: 0.06, ry: -0.38, s: 0.86, x: 7.2, y: 0.4 },
+  { rx: 0.06, ry: -0.3, s: 0.78, x: 7.2, y: 0.5 },
   { rx: 0.3, ry: -0.5, s: 0.74, x: 0, y: 5.4 },
   { rx: 0.62, ry: -0.42, s: 0.84, x: 0.6, y: 4.0, fy: -2.6 },
   { rx: 0.5, ry: 0.62, s: 0.9, x: -8.2, y: 0 },
@@ -121,9 +134,9 @@ scene.add(aura);
 
 /* ---------- puzzle cube state: one layer turns at a time ---------- */
 const AXV = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) }, AX = ['x', 'y', 'z'];
-const cubeP = CUBE.map(v => v.clone()), cubeQ = CUBE.map(() => new THREE.Quaternion());
+const DP = Array.from({ length: NC + RING }, () => V(0, 0, 0)), DQ = DP.map(() => new THREE.Quaternion()), ID = new THREE.Quaternion();
 const spinQ = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), spinE = new THREE.Euler();
-const queue = []; let turn = null, nextTurn = 0, spin = 0;
+const queue = []; let turn = null, nextTurn = 0, spin = 0, spinV = 0.3, pitch = 0.32, ltx = 0, ringSpin = 0;
 const randomTurn = (layer = (Math.random() * 3 | 0) - 1) => ({ axis: AX[Math.random() * 3 | 0], layer, dir: Math.random() < 0.5 ? 1 : -1 });
 function updateCube(now, dt, active, snap) {
   if (!turn && active && (queue.length || (!snap && now > nextTurn))) turn = { ...(queue.shift() || randomTurn()), t0: now };
@@ -137,13 +150,27 @@ function updateCube(now, dt, active, snap) {
       turn = null; ang = 0; nextTurn = now + 600 + Math.random() * 900;
     }
   }
-  if (active && !snap) spin += dt * 0.3;
-  spinQ.setFromEuler(spinE.set(0.32, spin, 0));
+  // the cube turns the way the pointer moves (with inertia) and leans toward its height; alone it drifts slowly
+  const dtx = tx - ltx; ltx = tx;
+  if (!snap) {
+    if (active && hover) spinV += dtx * 14;
+    spinV = lerp(spinV, 0.3, 1 - Math.pow(0.25, dt));
+    if (active) spin += spinV * dt;
+    pitch = lerp(pitch, 0.32 + (hover && active ? ty * 1.2 : 0), 1 - Math.pow(0.05, dt));
+  }
+  spinQ.setFromEuler(spinE.set(pitch, spin, 0));
   CUBE.forEach((v, k) => {
-    cubeQ[k].copy(spinQ);
-    if (turn && Math.round(v[turn.axis]) === turn.layer) cubeQ[k].multiply(turnQ.setFromAxisAngle(AXV[turn.axis], ang));
-    cubeP[k].copy(v).multiplyScalar(GAP).applyQuaternion(cubeQ[k]);
+    DQ[k].copy(spinQ);
+    if (turn && Math.round(v[turn.axis]) === turn.layer) DQ[k].multiply(turnQ.setFromAxisAngle(AXV[turn.axis], ang));
+    DP[k].copy(v).multiplyScalar(GAP).applyQuaternion(DQ[k]);
   });
+}
+function updateRing(dt, snap) {
+  if (!snap) ringSpin += dt * 0.45;
+  for (let i = 0; i < RING; i++) {
+    const a = i / RING * Math.PI * 2 + ringSpin;
+    DP[NC + i].set(Math.cos(a) * RING_R, Math.sin(a) * RING_R, 0); DQ[NC + i].setFromAxisAngle(AXV.z, a);
+  }
 }
 
 
@@ -195,8 +222,8 @@ const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const GREEN = new THREE.Color('#48C25A');
-const colorOf = (ch, out) => out.copy(ch === '#' ? BLACK : ch === 'a' ? acc : ch === 'g' ? GREEN : WHITE);
-const slotColor = (t, out) => t.k !== undefined ? out.copy(HUE[t.k]) : colorOf(t.c, out);
+const colorOf = (ch, out) => out.copy(ch === '#' ? BLACK : ch === 'a' ? acc : ch === 'g' || ch === 'd' ? GREEN : WHITE);
+const slotColor = (t, out) => t.col ? out.copy(t.col) : colorOf(t.c, out);
 const q2 = new THREE.Quaternion();
 let cur = 0, t0 = performance.now(), first = true, icon = -1, iconMix = 0;
 const G = { rx: POSE[0].rx, ry: POSE[0].ry, s: POSE[0].s, x: POSE[0].x, y: POSE[0].y, fy: -6.2 };
@@ -223,17 +250,21 @@ function frame(now) {
   while (presses.length) { const k = presses.pop(); if (typing) { const i = (k * 37) % N; Vl[i * 3 + 1] -= 11; } else if (hero && queue.length < 4) queue.push(randomTurn()); }
   if (pick) { // a click on the puzzle cube turns the layer under the pointer; anywhere else the cubes scatter
     pick = false; let best = -1, bd = 0.95;
-    if (hero) CUBE.forEach((v, k) => { const d = ray.ray.distanceToPoint(cubeP[k]); if (d < bd) { bd = d; best = k; } });
+    if (hero) CUBE.forEach((v, k) => { const d = ray.ray.distanceToPoint(DP[k]); if (d < bd) { bd = d; best = k; } });
     if (best >= 0) { if (queue.length < 4) queue.push(randomTurn(Math.round(CUBE[best][AX[Math.random() * 3 | 0]]))); }
     else burst = true;
   }
-  updateCube(now, dt, hero, snap);
+  updateCube(now, dt, hero, snap); updateRing(dt, snap);
   const heroW = ease(clamp(1 - cur / 0.7));
   glow.value = heroW * 0.18;
 
   for (let i = 0; i < N; i++) {
     const A = F[a][i], B = F[b][i], t = ease(clamp(f * 1.45 - (i / N) * 0.45)), j = i * 3;
-    tp.lerpVectors(A.k !== undefined ? cubeP[A.k] : A.p, B.k !== undefined ? cubeP[B.k] : B.p, t); ts.lerpVectors(A.s, B.s, t);
+    tp.lerpVectors(A.d !== undefined ? DP[A.d] : A.p, B.d !== undefined ? DP[B.d] : B.p, t); ts.lerpVectors(A.s, B.s, t);
+    const hw = (A.c === 'h' ? 1 - t : 0) + (B.c === 'h' ? t : 0); // the head looks toward the pointer
+    if (hw) { tp.x += px * 1.5 * hw; tp.y -= py * 1.2 * hw; }
+    const dw = (A.c === 'd' ? 1 - t : 0) + (B.c === 'd' ? t : 0); // the online dot pulses
+    if (dw && !snap) ts.multiplyScalar(1 + 0.2 * dw * Math.max(0, Math.sin(now / 260)) ** 2);
     slotColor(A, tc); tc.lerp(slotColor(B, col), t);
     if (a === 3 || b === 3) { // keys press in a slow ripple
       const kw = (a === 3 ? 1 - t : 0) + (b === 3 ? t : 0);
@@ -259,8 +290,8 @@ function frame(now) {
     C[j] = lerp(C[j], tc.r, kS); C[j + 1] = lerp(C[j + 1], tc.g, kS); C[j + 2] = lerp(C[j + 2], tc.b, kS);
     eul.set(clamp(Vl[j + 1] * 0.06, -1.5, 1.5), clamp(Vl[j] * 0.06, -1.5, 1.5), clamp(Vl[j + 2] * 0.04, -1, 1));
     q.setFromEuler(eul);
-    const kq = A.k ?? B.k; // cubies take the cube's spin and the turn of their layer
-    if (kq !== undefined) q.premultiply(q2.identity().slerp(cubeQ[kq], A.k !== undefined ? 1 - t : t));
+    if (A.d !== undefined || B.d !== undefined) // dynamic slots take their own orientation (cube spin and layer turn, ring angle)
+      q.premultiply(q2.slerpQuaternions(A.d !== undefined ? DQ[A.d] : ID, B.d !== undefined ? DQ[B.d] : ID, t));
     m4.compose(pos.set(P[j], P[j + 1], P[j + 2]), q, scl.set(S[j], S[j + 1], S[j + 2]));
     mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setRGB(C[j], C[j + 1], C[j + 2]));
   }
@@ -280,7 +311,7 @@ function frame(now) {
   aura.position.set(group.position.x, group.position.y, -4);
   aura.scale.setScalar(s * 10.5 * (1 + (snap ? 0 : Math.sin(now / 1400) * 0.04)));
   aura.material.opacity = heroW * (0.5 + (snap ? 0 : Math.sin(now / 900) * 0.08));
-  aura.material.color.setHSL(0.6 + (snap ? 0 : Math.sin(now / 3200) * 0.06), 1, 0.55);
+  aura.material.color.setHSL(0.59 + (snap ? 0 : Math.sin(now / 3200) * 0.025), 0.7, 0.5);
 
   renderer.render(scene, camera);
   if (first) { first = false; requestAnimationFrame(() => { window.__sceneReady = true; }); }

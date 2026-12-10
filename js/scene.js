@@ -65,13 +65,22 @@ const fit = f => {
   f = f.slice(0, N); while (f.length < N) f.push({ p: V(0, 0, 0), s: ZERO, c: 'o' });
   return f.sort((m, n) => (m.p.x - n.p.x) || (m.p.y - n.p.y));
 };
-// hero: a 3×3×3 puzzle cube in navy, steel and slate with copper face centres; each cubie keeps its colour while its layers turn
-const NAVY = new THREE.Color('#24477A'), STEEL = new THREE.Color('#4F86B8'), SLATE = new THREE.Color('#5B6B7D'), COPPER = new THREE.Color('#D9782F');
-const CUBE = [], CUBE_COL = [];
+// hero: a 3×3×3 puzzle cube, near white on the dark theme and mineral black on the light one.
+// Each cubie keeps its shade (by starting layer; face centres apart) while its layers turn.
+const NAVY = new THREE.Color('#24477A'), STEEL = new THREE.Color('#4F86B8'), COPPER = new THREE.Color('#D9782F');
+const CUBE_PAL = { dark: ['#F6F8FA', '#E7ECF1', '#D8E0E7', '#F2E9DE'], light: ['#16181B', '#1F2327', '#292E33', '#0F1113'] };
+const CUBE = [], CUBE_COL = [], CUBE_KIND = [];
 for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
-  CUBE.push(V(x, y, z));
-  CUBE_COL.push((Math.abs(x) + Math.abs(y) + Math.abs(z) === 1 ? COPPER : [NAVY, STEEL, SLATE][x + 1]).clone().offsetHSL(0, 0, y * 0.04));
+  CUBE.push(V(x, y, z)); CUBE_COL.push(new THREE.Color());
+  CUBE_KIND.push({ i: Math.abs(x) + Math.abs(y) + Math.abs(z) === 1 ? 3 : x + 1, y });
 }
+let LIGHT = false;
+function paintCube() {
+  LIGHT = document.documentElement.dataset.theme === 'light';
+  const pal = CUBE_PAL[LIGHT ? 'light' : 'dark'];
+  CUBE_KIND.forEach(({ i, y }, k) => CUBE_COL[k].set(pal[i]).offsetHSL(0, 0, y * (LIGHT ? 0.015 : 0.02)));
+}
+paintCube(); addEventListener('themechange', paintCube);
 // about: a profile icon. A gradient ring turns around it (dynamic slots), the head (h) looks at the pointer, the online dot (d) pulses
 const RING = 24, RING_R = 5, NC = CUBE.length;
 const PROFILE = ['..hhh..', '..hhh..', '..hhh..', '.......', '.ooooo.', 'ooooooo', 'ooooooo'];
@@ -87,6 +96,7 @@ function profile() {
 }
 const MAIL = ['ooooooooo', 'oa.....ao', 'o.a...a.o', 'o..a.a..o', 'o...a...o', 'o.......o', 'ooooooooo'];
 const F = [CUBE.map((v, k) => ({ p: v.clone().multiplyScalar(GAP), s: ONE, c: 'q', d: k, col: CUBE_COL[k] })), profile(), stairs(), keyboard(), towers(), bitmap(MAIL, 2)].map(fit);
+const HALO_I = []; F[0].forEach((t, i) => { if (t.c === 'q') HALO_I[t.d] = i; });
 // one pictogram per project, in the order of the list
 const ICONS = [
   ['..###....', '.#...#...', '.#...#...', '..###....', '...#.....', '...#.....', '...#aa...', '...#.....', '...#aa...'],              // key
@@ -124,39 +134,44 @@ material.onBeforeCompile = sh => {
 const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), material, N);
 mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh);
 
-// aura: a soft light behind the puzzle cube
-const auraCanvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
-{ const g = auraCanvas.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
-const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(auraCanvas), transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
-scene.add(aura);
+// each cubie of the puzzle cube carries its own glow (dark theme): a soft additive point at its centre
+const haloCanvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+{ const g = haloCanvas.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+const haloGeo = new THREE.BufferGeometry();
+haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(27 * 3), 3));
+haloGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(27 * 3), 3));
+const halos = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(haloCanvas), size: 3, vertexColors: true,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+halos.frustumCulled = false; group.add(halos);
+const HALO_PHASE = Array.from({ length: 27 }, () => Math.random() * Math.PI * 2);
 
 /* ---------- puzzle cube state: one layer turns at a time ---------- */
 const AXV = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) }, AX = ['x', 'y', 'z'];
 const DP = Array.from({ length: NC + RING }, () => V(0, 0, 0)), DQ = DP.map(() => new THREE.Quaternion()), ID = new THREE.Quaternion();
 const spinQ = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), spinE = new THREE.Euler();
-const queue = []; let turn = null, nextTurn = 0, spin = 0, spinV = 0.3, pitch = 0.32, ltx = 0, ringSpin = 0;
+const queue = []; let turn = null, nextTurn = 0, spin = 0, spinV = 0.12, pitch = 0.32, ltx = 0, ringSpin = 0;
 const randomTurn = (layer = (Math.random() * 3 | 0) - 1) => ({ axis: AX[Math.random() * 3 | 0], layer, dir: Math.random() < 0.5 ? 1 : -1 });
 function updateCube(now, dt, active, snap) {
   if (!turn && active && (queue.length || (!snap && now > nextTurn))) turn = { ...(queue.shift() || randomTurn()), t0: now };
   let ang = 0;
   if (turn) {
-    const k = snap ? 1 : clamp((now - turn.t0) / 480);
+    const k = snap ? 1 : clamp((now - turn.t0) / 700);
     ang = turn.dir * Math.PI / 2 * ease(k);
     if (k >= 1) { // the turn is done: move the cubies of that layer to their new places
       turnQ.setFromAxisAngle(AXV[turn.axis], turn.dir * Math.PI / 2);
       for (const v of CUBE) if (Math.round(v[turn.axis]) === turn.layer) v.applyQuaternion(turnQ).round();
-      turn = null; ang = 0; nextTurn = now + 600 + Math.random() * 900;
+      turn = null; ang = 0; nextTurn = now + 1100 + Math.random() * 1400;
     }
   }
   // the cube turns the way the pointer moves (with inertia) and leans toward its height; alone it drifts slowly
   const dtx = tx - ltx; ltx = tx;
   if (!snap) {
-    if (active && hover) spinV += dtx * 14;
-    spinV = lerp(spinV, 0.3, 1 - Math.pow(0.25, dt));
+    if (active && hover) spinV += dtx * 5;
+    spinV = lerp(spinV, 0.12, 1 - Math.pow(0.2, dt));
     if (active) spin += spinV * dt;
-    pitch = lerp(pitch, 0.32 + (hover && active ? ty * 1.2 : 0), 1 - Math.pow(0.05, dt));
+    pitch = lerp(pitch, 0.32 + (hover && active ? ty * 0.5 : 0), 1 - Math.pow(0.1, dt));
   }
   spinQ.setFromEuler(spinE.set(pitch, spin, 0));
   CUBE.forEach((v, k) => {
@@ -256,7 +271,9 @@ function frame(now) {
   }
   updateCube(now, dt, hero, snap); updateRing(dt, snap);
   const heroW = ease(clamp(1 - cur / 0.7));
-  glow.value = heroW * 0.18;
+  glow.value = heroW * (LIGHT ? 0 : 0.2);
+  material.roughness = lerp(0.62, 0.24, heroW * (LIGHT ? 1 : 0)); // mineral sheen on the light theme
+  material.metalness = 0.25 * heroW * (LIGHT ? 1 : 0);
 
   for (let i = 0; i < N; i++) {
     const A = F[a][i], B = F[b][i], t = ease(clamp(f * 1.45 - (i / N) * 0.45)), j = i * 3;
@@ -307,11 +324,18 @@ function frame(now) {
   group.scale.setScalar(s);
   group.position.set(mobile ? 0 : G.x, mobile ? 4.6 : G.y, 0);
   floor.position.y = group.position.y + G.fy * s;
-  aura.visible = heroW > 0.001;
-  aura.position.set(group.position.x, group.position.y, -4);
-  aura.scale.setScalar(s * 10.5 * (1 + (snap ? 0 : Math.sin(now / 1400) * 0.04)));
-  aura.material.opacity = heroW * (0.5 + (snap ? 0 : Math.sin(now / 900) * 0.08));
-  aura.material.color.setHSL(0.59 + (snap ? 0 : Math.sin(now / 3200) * 0.025), 0.7, 0.5);
+  halos.visible = !LIGHT && heroW > 0.001;
+  if (halos.visible) { // each glow follows its cubie and breathes on its own beat
+    const hp = haloGeo.attributes.position.array, hc = haloGeo.attributes.color.array;
+    group.updateMatrixWorld(); cp.copy(camera.position).applyMatrix4(inv.copy(group.matrixWorld).invert()).normalize(); // toward the camera, in group space
+    for (let k = 0; k < 27; k++) { // each glow sits just behind its cubie so it rims the edges instead of cutting through the faces
+      const j = HALO_I[k] * 3, b = heroW * (0.5 + (snap ? 0 : 0.2 * Math.sin(now / 900 + HALO_PHASE[k])));
+      hp[k * 3] = P[j] - cp.x * 0.95; hp[k * 3 + 1] = P[j + 1] - cp.y * 0.95; hp[k * 3 + 2] = P[j + 2] - cp.z * 0.95;
+      hc[k * 3] = 0.8 * b; hc[k * 3 + 1] = 0.9 * b; hc[k * 3 + 2] = b;
+    }
+    haloGeo.attributes.position.needsUpdate = true; haloGeo.attributes.color.needsUpdate = true;
+    halos.material.size = 8 * s; // in projected units: about twice a cubie wide
+  }
 
   renderer.render(scene, camera);
   if (first) { first = false; requestAnimationFrame(() => { window.__sceneReady = true; }); }

@@ -68,7 +68,7 @@ const fit = f => {
 // hero: a 3×3×3 puzzle cube, warm white like a lit bulb on the dark theme and mineral black on the light one.
 // Each cubie keeps its shade (by starting layer; face centres apart) while its layers turn.
 const NAVY = new THREE.Color('#24477A'), STEEL = new THREE.Color('#4F86B8'), COPPER = new THREE.Color('#D9782F');
-const CUBE_PAL = { dark: ['#FFF7EC', '#F7EEE1', '#EEE4D6', '#FFFCF6'], light: ['#16181B', '#1F2327', '#292E33', '#0F1113'] };
+const CUBE_PAL = { dark: ['#FAE9D0', '#F2DEC2', '#E8D2B3', '#FEF1DC'], light: ['#16181B', '#1F2327', '#292E33', '#0F1113'] };
 const CUBE = [], CUBE_COL = [], CUBE_KIND = [];
 for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
   CUBE.push(V(x, y, z)); CUBE_COL.push(new THREE.Color());
@@ -143,8 +143,9 @@ const haloGeo = new THREE.BufferGeometry();
 haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(27 * 3), 3));
 haloGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(27 * 3), 3));
 const halos = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(haloCanvas), size: 3, vertexColors: true,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-halos.frustumCulled = false; group.add(halos);
+  depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+// drawn first, in the opaque pass, so the cubes always cover them: the glow only shows around and between cubies
+halos.renderOrder = -1; halos.frustumCulled = false; group.add(halos);
 const HALO_PHASE = Array.from({ length: 27 }, () => Math.random() * Math.PI * 2);
 
 /* ---------- puzzle cube state: one layer turns at a time ---------- */
@@ -331,7 +332,7 @@ function frame(now) {
     for (let k = 0; k < 27; k++) { // each glow sits just behind its cubie so it rims the edges instead of cutting through the faces
       const j = HALO_I[k] * 3, b = heroW * (0.9 + (snap ? 0 : 0.22 * Math.sin(now / 900 + HALO_PHASE[k])));
       hp[k * 3] = P[j] - cp.x * 0.95; hp[k * 3 + 1] = P[j + 1] - cp.y * 0.95; hp[k * 3 + 2] = P[j + 2] - cp.z * 0.95;
-      hc[k * 3] = b; hc[k * 3 + 1] = 0.9 * b; hc[k * 3 + 2] = 0.74 * b; // warm white, like a lit bulb
+      hc[k * 3] = b; hc[k * 3 + 1] = 0.84 * b; hc[k * 3 + 2] = 0.6 * b; // warm white, like a lit bulb
     }
     haloGeo.attributes.position.needsUpdate = true; haloGeo.attributes.color.needsUpdate = true;
     halos.material.size = 8 * s; // in projected units: about twice a cubie wide
